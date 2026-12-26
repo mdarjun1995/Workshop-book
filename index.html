@@ -69,6 +69,8 @@ main:has(>.item){display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-con
 #toast{left:auto;right:24px;width:360px}}
 #toast{gap:10px;justify-content:flex-start;border-left:5px solid var(--ok);box-shadow:0 10px 30px #0006;background:var(--card);animation:drop .25s}#toast.bad{border-left-color:var(--bad)}#toast i{flex:none;width:24px;height:24px;border-radius:50%;background:var(--ok);color:#06140d;display:grid;place-items:center;font-style:normal;font-weight:800}#toast.bad i{background:var(--bad)}#toast span{flex:1}@keyframes drop{from{transform:translateY(-12px);opacity:0}}
 #panel{position:fixed;z-index:5;right:8px;left:8px;max-width:420px;margin-left:auto;top:calc(60px + env(safe-area-inset-top));max-height:calc(100dvh - 150px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 16px 40px #000a}#dpin{margin-bottom:12px}
+.dims{position:relative;height:0}#micd{position:absolute;right:0;top:-8px;width:36px;min-height:30px;padding:0;border:0;background:none;color:var(--acc);z-index:1}#micd .i{width:22px;height:22px;margin:0}
+#micd.live{background:var(--acc);color:#1a0b05;border-radius:8px;animation:pulse 1s infinite alternate}
 </style></head><body>
 <header><span>🛠️</span><b id="ttl"></b><button id="theme"></button></header>
 <main id="m"></main><nav id="nav"></nav><div id="toast"></div><dialog id="dlg"><p id="dmsg"></p><input id="dpin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" hidden><form method="dialog" class="row"><button value="no" id="dno"></button><button value="yes" id="dyes" class="primary"></button></form></dialog>
@@ -154,7 +156,7 @@ ${owe.length?`<h2>${T('Collect money','पैसे घ्या')}</h2><div cla
 </div><div><h2>${T('Latest jobs','नवीन कामे')}</h2>${list(newest().slice(0,3))}</div></div>`},
 add(){const j=arg||draft||{},names=a=>[...new Set(a)].map(n=>`<option value="${esc(n)}">`).join(''),mode=j.mode==='piece'?'piece':'job',rate=j.mode==='hour'?j.total:j.rate;
 return`<form id="f"><div class="sheet"><h2>${j.id?T('Edit job','काम बदला'):T('New job card','नवीन जॉब कार्ड')}</h2>${field(T('Customer','ग्राहक'),'customer',j.customerName??(j.customerId?cust(j.customerId).name:''),'text','list="cl" required autocomplete="off"')}<div class="voice">${field(T('Part name','पार्टचे नाव'),'part',j.part,'text','list="pl" required autocomplete="off"')}<button type="button" id="vl" aria-label="Voice language" onclick="flipVoice(this)">${voiceLang()==='mr-IN'?'मराठी':'ENG'}</button><button type="button" id="mic" aria-label="${T('Speak part name and size','पार्टचे नाव आणि साइज बोला')}">${WAVE}</button></div><datalist id="cl">${names(live('customers').map(c=>c.name))}</datalist><datalist id="pl">${names(live('jobs').map(x=>x.part))}</datalist>
-<div class="size">${num('L mm','l',j.l)}${num('W mm','w',j.w)}${num('H mm','h',j.h)}</div>
+<div class="dims"><button type="button" id="micd" aria-label="${T('Speak dimensions','माप बोला')}">${WAVE}</button></div><div class="size">${num('L mm','l',j.l)}${num('W mm','w',j.w)}${num('H mm','h',j.h)}</div>
 <div class="seg">${[['job',T('Complete job','पूर्ण काम')],['piece',T('Per piece','प्रति नग')]].map(([v,l])=>`<label><input type="radio" name="mode" value="${v}" ${v===mode?'checked':''}><span>${l}</span></label>`).join('')}</div>
 <div class="pair">${num(T('Quantity','नग'),'qty',j.qty||1,'required')}${num(T('Price ₹','दर ₹'),'rate',rate?rate/100:'','required')}</div>${field(T('Date','तारीख'),'date',j.date||today(),'date','required')}${pick(T('Work status','कामाची स्थिती'),'status',STAT(),j.status||'done')}
 <details><summary>${T('More details','अधिक माहिती')}</summary>${field(T('Material','धातू'),'material',j.material,'text','list="ml"')}<datalist id="ml">${names(['MS','EN8','EN24','EN31','SS304','Aluminium 6061','Cast iron'])}</datalist>${field(T('Drawing / challan no.','ड्रॉइंग / चलन क्र.'),'ref',j.ref)}${field(T('Delivery date','देण्याची तारीख'),'delivery',j.delivery,'date')}<label>${T('Notes','टीप')}<textarea name="notes">${esc(j.notes)}</textarea></label></details></div>
@@ -204,9 +206,15 @@ if(part)o.part=live('jobs').map(j=>j.part).find(k=>k.toLowerCase()===part)||part
 $('#theme').addEventListener('click',()=>setPref());
 function voiceLang(){try{return localStorage.wbVoice||(hi?'mr-IN':'en-IN')}catch(e){return'en-IN'}}
 function flipVoice(b){const v=voiceLang()==='mr-IN'?'en-IN':'mr-IN';try{localStorage.wbVoice=v}catch(e){}b.textContent=v==='mr-IN'?'मराठी':'ENG';setPref()}
-function listen(f){const R=window.SpeechRecognition||window.webkitSpeechRecognition,b=$('#mic');if(!R)return toast(T('Voice is not supported here. Use Chrome.','येथे आवाज चालत नाही. Chrome वापरा.'));
-if(b.classList.contains('live'))return;const r=new R();r.lang=voiceLang();r.maxAlternatives=3;let got=false;b.classList.add('live');toast(T('Listening… say part name and size','ऐकत आहे… पार्टचे नाव आणि साइज बोला'));
-r.onresult=e=>{got=true;const size=x=>['l','w','h'].filter(k=>x[k]).length,o=[...e.results[0]].map(a=>parseVoice(a.transcript)).reduce((a,b)=>size(b)>size(a)?b:a);if(o.part)f.part.value=o.part;for(const k of['l','w','h'])if(o[k])f[k].value=o[k];toast(T('Check the name and size','नाव आणि साइज तपासा'))};
+function listen(f,dim){const R=window.SpeechRecognition||window.webkitSpeechRecognition,b=$(dim?'#micd':'#mic');if(!R)return toast(T('Voice is not supported here. Use Chrome.','येथे आवाज चालत नाही. Chrome वापरा.'));
+if($('#f .live'))return;const r=new R();r.lang=voiceLang();r.maxAlternatives=3;let got=false;
+for(const k of dim?['l','w','h']:['part'])f[k].value='';
+b.classList.add('live');toast(dim?T('Listening… say length, width, height','ऐकत आहे… लांबी, रुंदी, उंची बोला'):T('Listening… say part name','ऐकत आहे… पार्टचे नाव बोला'));
+r.onresult=e=>{got=true;const said=[...e.results[0]].map(a=>a.transcript);
+if(dim){const read=x=>{const o=parseVoice(x);if(o.l||o.w||o.h)return[o.l,o.w,o.h];return x.replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d)).match(/\d+(\.\d+)?/g)||[]};
+const n=said.map(read).reduce((a,c)=>c.filter(Boolean).length>a.filter(Boolean).length?c:a);if(!n.filter(Boolean).length)return toast(T('Could not find numbers. Try again.','आकडे ऐकू आले नाहीत. पुन्हा बोला.'));
+['l','w','h'].forEach((k,x)=>f[k].value=n[x]||'');toast(T('Check the dimensions','माप तपासा'))}
+else{const t=said[0].replace(/^\s*(part name|part|पार्टचे नाव|पार्ट)\s+/i,'').replace(/[.,]+\s*$/,'').trim();if(t)f.part.value=t[0].toUpperCase()+t.slice(1);toast(T('Check the part name','पार्टचे नाव तपासा'))}};
 r.onerror=e=>{got=true;toast(e.error==='not-allowed'?T('Allow the microphone and try again.','मायक्रोफोनची परवानगी द्या.'):T('Could not hear. Check internet and try again.','ऐकू आले नाही. इंटरनेट तपासा.'))};
 r.onend=()=>{b.classList.remove('live');if(!got)toast(T('Nothing heard. Try again.','काही ऐकू आले नाही.'))};r.start()}
 // Reload now; this status spot will show Google Sheet sync later.
@@ -233,7 +241,7 @@ const i=$('#dpin');i.value='';i.hidden=false;i.onkeydown=e=>{if(e.key==='Enter')
 if(pinHash(v)===p||(cfg()?.key&&v===cfg().key))return true;toast(T('Could not delete: wrong PIN.','काढता आले नाही: चुकीचा PIN.'));return false}
 async function setPin(f){const p=prefs().pin,old=f.old?.value;if(p&&pinHash(old)!==p&&old!==cfg()?.key)return toast(T('Could not change: old PIN is wrong.','बदलता आले नाही: जुना PIN चुकीचा.'));await setPref({pin:pinHash(f.pin.value)});render();toast(T('PIN saved','PIN सेव्ह झाला'))}
 const guideHtml=()=>[[T('Add a job','काम जोडणे'),T('Tap +, fill customer, part and price, then Save job.','+ दाबा, ग्राहक, पार्ट आणि दर भरा, मग सेव्ह करा.')],
-[T('Voice entry','आवाजाने नोंद'),T('Choose ENG or मराठी, tap the wave icon and say: “bush length 50 width 40 height 20”. You can also say “bush 50 by 40 by 20”. Pause briefly between numbers, then check them.','ENG किंवा मराठी निवडा, वेव्ह चिन्ह दाबा आणि म्हणा: “बुश लांबी 50 रुंदी 40 उंची 20”. किंवा “बुश 50 बाय 40 बाय 20”. आकड्यांमध्ये थोडे थांबा आणि तपासा.')],
+[T('Voice entry','आवाजाने नोंद'),T('Choose ENG or मराठी. Tap the wave icon in Part name and say only the name. Tap the wave icon above H and say “50 by 40 by 20” or “length 50 width 40 height 20”. Each tap clears the old value.','ENG किंवा मराठी निवडा. पार्ट नावातील वेव्ह चिन्ह दाबून फक्त नाव सांगा. H वरील चिन्ह दाबून “50 बाय 40 बाय 20” किंवा “लांबी 50 रुंदी 40 उंची 20” म्हणा. प्रत्येक वेळी जुनी नोंद पुसली जाते.')],
 [T('Payments','पेमेंट'),T('Open a customer, enter the amount received and how it was paid.','ग्राहक उघडा, मिळालेली रक्कम आणि प्रकार भरा.')],
 [T('Delete','काढणे'),T('Set a PIN in Settings. A customer can be deleted only when they have no jobs or payments.','सेटिंग्जमध्ये PIN ठेवा. कामे किंवा पेमेंट नसल्यासच ग्राहक काढता येतो.')],
 [T('Google Sheet','Google Sheet'),T('Paste the URL and key in Settings. The round arrow syncs now. You can also edit the visible columns in the sheet.','सेटिंग्जमध्ये URL आणि की टाका. गोल बाण सिंक करतो. शीटमधील कॉलमही बदलू शकता.')]].map(([h,b])=>`<div class="card"><h2>${h}</h2>${b}</div>`).join('');
@@ -246,7 +254,7 @@ if(!$('#gear')){$('#theme').insertAdjacentHTML('beforebegin',`<button id="gear" 
 document.title=shop()||'Workshop Book';document.documentElement.lang=hi?'mr':'en';decorate();
 const on=(id,fn)=>{const f=$(id);if(f)f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.primary:not([type=button])');b.disabled=true;try{await fn(Object.fromEntries(new FormData(f)),f)}catch(err){b.disabled=false;alert(T('Not saved: ','सेव्ह झाले नाही: ')+(err?.message||err||''))}}};
 const f=$('#f');if(f){const show=()=>$('#calc').textContent=rs(total(f));f.oninput=show;f.onclick=show;show();
-$('#mic').onclick=()=>listen(f);
+$('#mic').onclick=()=>listen(f);$('#micd').onclick=()=>listen(f,true);
 f.part.onchange=async()=>{const n=f.customer.value.trim().toLowerCase(),p=newest().find(j=>j.part===f.part.value&&cust(j.customerId).name.toLowerCase()===n);if(p&&!f.rate.value&&await ask(T('Use last price and size?','मागील दर आणि साइज भरायचे?'))){for(const k of['l','w','h','material'])f[k].value=p[k]??'';f.mode.value=p.mode==='piece'?'piece':'job';f.rate.value=(p.mode==='hour'?p.total:p.rate)/100;show()}}}
 on('#f',async(d,f)=>{const name=d.customer.trim(),c=live('customers').find(c=>c.name.toLowerCase()===name.toLowerCase())||put('customers',{name});const t=total(f),minutes=0,rate=Math.round(d.rate*100);delete d.customer;put('jobs',{...d,id:arg?.id||uid(),createdAt:arg?.id?arg.createdAt:now(),deletedAt:null,customerId:c.id,minutes,rate,total:t});await save();view='';dropDraft();go('jobs');toast(T('Job saved','काम सेव्ह झाले'))});
 on('#cf',async d=>{const c=put('customers',{...d,...(arg&&{id:arg})});await save();go('cust',c.id)});
