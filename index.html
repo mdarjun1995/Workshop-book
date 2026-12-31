@@ -226,7 +226,7 @@ function keepDraft(){const f=$('#f');if(view!=='add'||!f||arg?.id)return;const d
 draft={...d,id:arg?.id,createdAt:arg?.createdAt,customerName:d.customer,rate:Math.round(plain(d.rate)*100)};try{localStorage.wbDraft=JSON.stringify(draft)}catch(e){}}
 function dropDraft(){draft=null;try{localStorage.removeItem('wbDraft')}catch(e){}}
 addEventListener('pagehide',keepDraft);document.addEventListener('visibilitychange',keepDraft);
-function go(v,a){const P=$('#panel');if(P){P.hidden=true;P.innerHTML=''}keepDraft();if(v==='add'&&!a&&draft)a=draft;view=v;arg=a;render();scrollTo(0,0)}
+function showView(v,a){const P=$('#panel');if(P){P.hidden=true;P.innerHTML=''}keepDraft();if(v==='add'&&!a&&draft)a=draft;view=v;arg=a;render();scrollTo(0,0)}
 const field=(l,n,v='',type='text',ex='')=>`<label>${l}<input name="${n}" type="${type}" value="${esc(v)}" ${ex}></label>`;
 const numField=(l,n,v,ex='')=>field(l,n,v,'number','inputmode="decimal" min="0" step="any" '+ex);
 const num=(l,n,v,ex='')=>n==='rate'||n==='amount'?field(l,n,v===''||v==null?'':money(v),'text','class="money" inputmode="decimal" autocomplete="off" '+ex):numField(l,n,v,ex);
@@ -460,6 +460,23 @@ const guideHtml=()=>[[T('Voice for bills','बिलासाठी आवाज
 [T('Delete','काढणे'),T('Deleting asks for your sheet secret key. A customer can be deleted only when they have no jobs or payments.','काढताना Google Sheet ची गुप्त की विचारली जाते. कामे किंवा पेमेंट नसल्यासच ग्राहक काढता येतो.')],
 [T('Google Sheet','Google Sheet'),T('Paste the URL and key in Settings. The round arrow syncs now. You can also edit the visible columns in the sheet.','सेटिंग्जमध्ये लिंक आणि की टाका. गोल बाण सिंक करतो. शीटमधील कॉलमही बदलू शकता.')]].map(([h,b])=>`<div class="card"><h2>${h}</h2>${b}</div>`).join('');
 function switchLang(){keepDraft();hi=!hi;try{localStorage.wbHi=hi?'1':'0'}catch(e){}setPref().then(render)}
+// Back button: close what is open, else return to the previous screen
+const TABS=['home','jobs','customers','reports'];let trail=[],depth=history.state?.d||0;
+function go(v,a){if(TABS.includes(v))trail=v==='home'?[]:[['home']];
+else if(v!==view){if(view&&view!=='add'&&view!=='edit')trail.push([view,arg]);const top=trail[trail.length-1];if(top&&top[0]===v&&top[1]===a)trail.pop()}
+showView(v,a)}
+const panelOpen=()=>!!$('#panel')&&!$('#panel').hidden;
+// History entries are added only on a tap: Chrome ignores ones added without it
+function fillHistory(){const want=1+trail.length+(panelOpen()?1:0)+($('#dlg').open?1:0);while(depth<want)history.pushState({d:++depth},'')}
+document.addEventListener('click',()=>{fillHistory();setTimeout(fillHistory,0)},true);
+document.addEventListener('click',()=>setTimeout(fillHistory,0));
+addEventListener('popstate',e=>{depth=e.state?.d||0;const d=$('#dlg');
+if(d.open)return d.close('no');
+if(panelOpen()){$('#panel').hidden=true;$('#panel').innerHTML='';return}
+if(trail.length){const[v,a]=trail.pop();return showView(v,a)}
+if(view!=='home')return showView('home');
+if(depth>0)return history.back();
+toast(T('Press back again to exit','बाहेर पडण्यासाठी पुन्हा मागे दाबा'))});
 function render(){document.body.dataset.view=view;applyPrefs();const P=$('#panel');if(P&&!P.hidden)P.innerHTML=V.settings();paint();$('#m').innerHTML=V[view]();$('#ttl').textContent=(shop()||T('Workshop Book','वर्कशॉप वही'));
 const at=view==='cust'||view==='edit'||view==='statement'?'customers':view==='job'?'jobs':view;
 $('#nav').innerHTML=[['home','house',T('Home','होम')],['jobs','briefcase-business',styleNow()==='bill'?T('Bills','बिले'):T('Jobs','कामे')],['add','plus',styleNow()==='bill'?T('New bill','नवीन बिल'):T('New job','नवीन काम')],['customers','users',T('Customers','ग्राहक')],['reports','chart-column',T('Reports','अहवाल')]].map(([v,i,l])=>`<button class="${v==='add'?'new':at===v?'on':''}" onclick="go('${v}')">${ic(i)}<span>${l}</span></button>`).join('');
