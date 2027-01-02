@@ -164,6 +164,8 @@ details.pick{background:var(--card)}.pick>div{display:flex;flex-wrap:wrap;gap:6p
 .go{display:inline-block;cursor:pointer;padding:3px 0}.go .cname{text-decoration:underline;text-underline-offset:3px}
 .seg>button{flex:1;border:0;background:none;box-shadow:none;border-radius:9px}.seg>button.sel{background:var(--acc);color:#1a0b05}#pf .seg{margin-bottom:14px}main>.seg,#pf{max-width:660px;margin-left:auto;margin-right:auto}
 body[data-v=pay] main{display:block}
+.ticket:not(.pay) .stub>b{color:var(--bad)}
+.ticket.pay{background:color-mix(in srgb,var(--ok) 14%,var(--card));border-color:color-mix(in srgb,var(--ok) 55%,var(--line))}.ticket.pay .stub{border-left-color:color-mix(in srgb,var(--ok) 55%,var(--line))}.ticket.pay .mid>b{color:var(--ok)}.ticket.pay .mid>b::before{content:"✓ "}
 </style></head><body>
 <header><span>🛠️</span><b id="ttl"></b><button id="theme"></button></header>
 <main id="m"></main><nav id="nav"></nav><div id="toast"></div><dialog id="dlg"><p id="dmsg"></p><input id="dpin" type="password" autocomplete="off" aria-label="Secret key" hidden><form method="dialog" class="row"><button value="no" id="dno"></button><button value="yes" id="dyes" class="primary"></button></form></dialog>
@@ -488,7 +490,7 @@ return n}
 let payDraft=null;
 const addTabs=on=>arg?.id?'':`<div class="seg">${[['add',styleNow()==='bill'?T('Add bill','बिल जोडा'):T('Add job','काम जोडा')],['pay',T('Add payment','पेमेंट जोडा')]].map(([v,l])=>`<button type="button" class="${v===on?'sel':''}" onclick="go('${v}')">${l}</button>`).join('')}</div>`;
 function payRow(x){const c=cust(x.customerId),how=METHODS().find(m=>m[0]===x.method)?.[1]||'';
-return`<div class="ticket" style="border-left-color:${color(c)}" role="button" tabindex="0" onclick="go('pay',db.payments.find(p=>p.id==='${x.id}'))"><div class="mid"><b>${T('Payment received','पैसे मिळाले')}</b><div><span class="go" role="button" tabindex="0" onclick="event.stopPropagation();go('cust','${c.id}')">${chip(c)}</span></div><em>${dmy(x.date)}${x.note?' · '+esc(x.note):''}</em></div><div class="stub"><b class="g">${rs(x.amount)}</b><small>${how}</small></div></div>`}
+return`<div class="ticket pay" style="border-left-color:${color(c)}" role="button" tabindex="0" onclick="go('pay',db.payments.find(p=>p.id==='${x.id}'))"><div class="mid"><b>${T('Payment received','पैसे मिळाले')}</b><div><span class="go" role="button" tabindex="0" onclick="event.stopPropagation();go('cust','${c.id}')">${chip(c)}</span></div><em>${dmy(x.date)}${x.note?' · '+esc(x.note):''}</em></div><div class="stub"><b class="g">${rs(x.amount)}</b><small>${how}</small></div></div>`}
 function findEntries(){const q=$('#q').value.toLowerCase(),type=$('#ty').value,who=$('#cu').value,J=type==='pay'?[]:live('jobs'),P=type==='job'?[]:live('payments');
 const all=[...J.map(x=>({x,job:true})),...P.map(x=>({x}))].filter(({x,job})=>(!who||x.customerId===who)&&[cust(x.customerId).name,x.billNo,job?x.part:x.note,x.ref].join(' ').toLowerCase().includes(q)).sort((a,b)=>(b.x.date+b.x.createdAt).localeCompare(a.x.date+a.x.createdAt));
 if($('#so').value==='old')all.reverse();const total=(l,job)=>rs(l.filter(e=>!!e.job===job).reduce((t,e)=>t+(job?e.x.total:e.x.amount),0)),sums=l=>`${T('Billed','बिल')} ${total(l,true)} · ${T('Received','मिळाले')} ${total(l,false)}`;
